@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration — Lissage by A&R</title><link rel="stylesheet" href="/styles.css"><style>
+body{background:#f7f4f9}.admin-wrap{max-width:1100px;margin:60px auto;padding:0 24px}.admin-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}.admin-head h1{font:40px 'Playfair Display',serif;color:#32105f}.admin-panel{background:white;padding:28px;box-shadow:0 12px 40px #32105f0c}.admin-login{display:flex;gap:10px;max-width:500px}.admin-login input{flex:1;min-width:0;padding:13px;border:1px solid #ddd4e5}.admin-login button,.export-btn{background:#32105f;color:white;border:0;padding:13px 18px;cursor:pointer}.admin-status{font-size:12px;color:#7b7082;margin:15px 0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:14px 10px;border-bottom:1px solid #eee8f2;white-space:nowrap}th{color:#806b91;font-size:9px;letter-spacing:.1em;text-transform:uppercase}.empty{padding:30px;text-align:center;color:#8b8192}.delete{border:0;background:#f8eeee;color:#9b4242;padding:7px 10px;cursor:pointer}.admin-tools{display:flex;justify-content:space-between;align-items:center;margin:25px 0 15px}.admin-tools h2{font:24px 'Playfair Display',serif;color:#32105f}@media(max-width:600px){.admin-head h1{font-size:30px}.admin-login{flex-direction:column}.admin-tools{align-items:flex-start;gap:12px;flex-direction:column}}
+</style></head>
+<body>
+<div class="admin-wrap">
+  <div class="admin-head"><a class="brand" href="/"><span class="brand-mark">A<span>&</span>R</span><span class="brand-name">LISSAGE <i>by A&R</i></span></a><h1>Réservations</h1></div>
+  <div class="admin-panel">
+    <h2 style="font:26px 'Playfair Display',serif;color:#32105f;margin-top:0">Espace propriétaire</h2>
+    <p style="font-size:12px;color:#827887;line-height:1.7">Entrez votre clé administrateur pour consulter les demandes enregistrées.</p>
+    <div class="admin-login"><input id="token" type="password" placeholder="Clé administrateur" autocomplete="current-password"><button id="login">Accéder</button></div>
+    <div id="status" class="admin-status" role="status"></div>
+    <div id="dashboard" hidden>
+      <div class="admin-tools"><h2>Demandes reçues</h2><button class="export-btn" id="export">Exporter CSV ↓</button></div>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>Nom complet</th><th>Téléphone</th><th>Wilaya</th><th>Date souhaitée</th><th>Reçue le</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </div>
+</div>
+<script>
+let token="", bookings=[];
+const statusEl=document.querySelector("#status"), dashboard=document.querySelector("#dashboard");
+async function load(){
+  const res=await fetch("/api/admin/bookings",{headers:{"x-admin-token":token}});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error||"Accès refusé");
+  bookings=data.bookings; render(); dashboard.hidden=false;
+  statusEl.textContent=`${bookings.length} demande(s) affichée(s).`;
+}
+function render(){
+  const tbody=document.querySelector("#rows"); tbody.innerHTML="";
+  if(!bookings.length){tbody.innerHTML='<tr><td class="empty" colspan="7">Aucune demande pour le moment.</td></tr>';return;}
+  bookings.forEach(b=>{
+    const tr=document.createElement("tr");
+    [b.id,b.fullName,b.phone,b.wilaya,b.preferredDate||"—",b.createdAt].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+    const td=document.createElement("td"),btn=document.createElement("button");btn.className="delete";btn.textContent="Supprimer";btn.onclick=()=>removeBooking(b.id);td.appendChild(btn);tr.appendChild(td);tbody.appendChild(tr);
+  });
+}
+async function removeBooking(id){if(!confirm("Supprimer cette demande ?"))return;const r=await fetch(`/api/admin/bookings/${id}`,{method:"DELETE",headers:{"x-admin-token":token}});if(!r.ok){statusEl.textContent="Impossible de supprimer cette demande.";return;}await load();}
+document.querySelector("#login").onclick=async()=>{token=document.querySelector("#token").value;try{await load();}catch(e){dashboard.hidden=true;statusEl.textContent=e.message;}};
+document.querySelector("#export").onclick=()=>{
+ const headers=["ID","Nom complet","Téléphone","Wilaya","Date souhaitée","Reçue le"];
+ const rows=bookings.map(b=>[b.id,b.fullName,b.phone,b.wilaya,b.preferredDate||"",b.createdAt]);
+ const csv=[headers,...rows].map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\\n");
+ const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="lissage-by-ar-reservations.csv";a.click();URL.revokeObjectURL(url);
+};
+</script></body></html>
