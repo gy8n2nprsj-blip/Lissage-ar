@@ -130,7 +130,9 @@ app.delete("/api/admin/bookings/:id", requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
 app.listen(PORT, () => {
   console.log(`Lissage by A&R is running at http://localhost:${PORT}`);
